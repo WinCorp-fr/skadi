@@ -41,15 +41,14 @@ export interface LlmUsageRecord {
 
 // ── Pricing Anthropic (miroir heimdall/thor) ──────────────────────────────
 
-const PRICING_USD: Record<string, { in: number; out: number }> = {
-  "claude-haiku": { in: 1, out: 5 },
-  "claude-sonnet": { in: 3, out: 15 },
-  "claude-opus": { in: 5, out: 25 },
+const PRICING_USD: Record<string, { in: number; out: number; lectureCache?: number }> = {
+  // Tarif courant de chaque famille (page d'Anthropic, 24/12/2026). Un modèle à venir prend ce tarif.
+  "claude-haiku": { in: 0.1, out: 0.5 },
+  "claude-sonnet": { in: 2, out: 10, lectureCache: 0.05 },
+  "claude-opus": { in: 4, out: 20, lectureCache: 0.05 },
+  // Anciens modèles, à leur tarif d'époque.
   "claude-haiku-4-5-20251001": { in: 1, out: 5 },
   "claude-sonnet-4-6": { in: 3, out: 15 },
-  // Sonnet 5 (migration 2026-07-02) : prix affiché $3/$15 — prix de lancement $2/$10
-  // jusqu'au 2026-08-31 volontairement non appliqué (surestimation ~2 mois, valeur durable).
-  "claude-sonnet-5": { in: 3, out: 15 },
   "claude-opus-4-6": { in: 5, out: 25 },
   "claude-opus-4-7": { in: 5, out: 25 },
   "claude-opus-4-8": { in: 5, out: 25 },
@@ -58,7 +57,7 @@ const USD_TO_EUR = 0.92;
 
 const _unknownPricingWarned = new Set<string>();
 
-function calculerCoutAppelEur(
+export function calculerCoutAppelEur(
   model: string,
   inputTokens: number,
   outputTokens: number,
@@ -67,7 +66,8 @@ function calculerCoutAppelEur(
   channel: Channel,
 ): number | null {
   if (channel === "cli_oauth") return null;
-  const p = PRICING_USD[model];
+  const famille = /^(claude-(?:haiku|sonnet|opus))-\d/.exec(model)?.[1];
+  const p = PRICING_USD[model] ?? (famille ? PRICING_USD[famille] : undefined);
   if (!p) {
     if (!_unknownPricingWarned.has(model)) {
       _unknownPricingWarned.add(model);
@@ -81,7 +81,7 @@ function calculerCoutAppelEur(
     (inputTokens * p.in) / 1_000_000 +
     (outputTokens * p.out) / 1_000_000 +
     (cacheCreationTokens * p.in * 1.25) / 1_000_000 +
-    (cacheReadTokens * p.in * 0.1) / 1_000_000;
+    (cacheReadTokens * p.in * (p.lectureCache ?? 0.1)) / 1_000_000;
   return usd * USD_TO_EUR;
 }
 
@@ -152,7 +152,7 @@ async function insertLlmUsage(record: LlmUsageRecord): Promise<void> {
  *   const response = await anthropic.messages.create(...)
  *   await instrumenterAppelSkadi({
  *     callSite: "analysis-core/analyzeBatch",
- *     model: "claude-haiku-4-5-20251001",
+ *     model: response.model,
  *     usage: response.usage,
  *   })
  */
