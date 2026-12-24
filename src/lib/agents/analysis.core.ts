@@ -148,8 +148,12 @@ function validateType(type: string): string {
 // ─── Fonction principale ──────────────────────────────
 
 export async function runAnalysis(eventIds: number[]) {
+  // Deux essais de 25 s au plus : l'erreur remonte avant que Vercel coupe la fonction à 60 s, sans quoi
+  // l'AgentJob resterait « RUNNING » et le coût ne serait pas tracé.
   const anthropic = new Anthropic({
     apiKey: process.env.ANTHROPIC_API_KEY,
+    timeout: 25_000,
+    maxRetries: 1,
   });
 
   // Récupérer les événements à analyser (seulement ceux pas encore analysés)

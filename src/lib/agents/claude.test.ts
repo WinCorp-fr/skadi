@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { _oublierListe, choisirDernier, demander, texteReponse } from "./claude";
+import { DUREE_LISTE_MS, _oublierListe, choisirDernier, demander, texteReponse } from "./claude";
 
 const VALIDE = "claude-haiku-5-5";
 const NOUVEAU = "claude-haiku-6";
@@ -58,6 +58,15 @@ describe("dernier modèle disponible", () => {
     expect(r.model).toBe(NOUVEAU);
     expect(texteReponse(r)).toBe("[]");
     expect(a.lectures()).toBe(1);
+  });
+
+  it("relit la liste après une journée", async () => {
+    const a = api();
+    await demander(a.client, VALIDE, DEMANDE);
+    const demain = Date.now() + DUREE_LISTE_MS + 1;
+    vi.spyOn(Date, "now").mockReturnValue(demain);
+    await demander(a.client, VALIDE, DEMANDE);
+    expect(a.lectures()).toBe(2);
   });
 
   it.each([400, 403, 404])("refus %i du nouveau : même demande servie par le validé, alerte", async (statut) => {
