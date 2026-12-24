@@ -5,12 +5,13 @@
  * Pour chaque batch d'événements sans scoring, envoie à Claude Haiku
  * pour obtenir : type, score_pertinence (1-10), tags, résumé.
  *
- * Coût estimé : ~0.005€ par batch de 15 événements.
+ * Modèle : le dernier Haiku disponible (./claude.ts), Haiku 5.5 validé.
  */
 
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { instrumenterAppelSkadi } from "@/lib/llm-usage-sink";
+import { MAX_TOKENS_REPONSE, demander, texteReponse } from "./claude";
 
 // ─── Types ────────────────────────────────────────────
 
@@ -35,6 +36,9 @@ interface AnalysisResult {
 // ─── Constantes ──────────────────────────────────────
 
 const BATCH_SIZE = 15;
+
+/** Modèle validé : plancher et repli, le modèle servi est le plus récent de sa famille. */
+const MODELE_VALIDE = "claude-haiku-5-5";
 
 // Prompt système pour Claude Haiku
 const SYSTEM_PROMPT = `Tu es un assistant qui évalue la pertinence d'événements (foires, marchés, salons) pour un vendeur de fromage de brebis artisanal basé dans le Loiret (45).
@@ -67,9 +71,9 @@ async function analyzeBatch(
     .join("\n");
 
   const tStart = Date.now();
-  const response = await anthropic.messages.create({
-    model: "claude-haiku-4-5-20251001",
-    max_tokens: 2000,
+  const response = await demander(anthropic, MODELE_VALIDE, {
+    max_tokens: MAX_TOKENS_REPONSE,
+    output_config: { effort: "low" }, // classement court, dans la limite de 60 s de Vercel
     system: SYSTEM_PROMPT,
     messages: [
       {
@@ -82,15 +86,14 @@ async function analyzeBatch(
   // Phase 0.2.5 — sink llm_usage best-effort non-bloquant
   await instrumenterAppelSkadi({
     callSite: "analysis-core/analyzeBatch",
-    model: "claude-haiku-4-5-20251001",
+    model: response.model,
     usage: response.usage,
     latencyMs: Date.now() - tStart,
     metadata: { batch_size: events.length },
   });
 
   // Extraire le JSON de la réponse
-  const text =
-    response.content[0].type === "text" ? response.content[0].text : "";
+  const text = texteReponse(response);
 
   // Chercher le JSON dans la réponse (peut être entouré de markdown)
   const jsonMatch = text.match(/\[[\s\S]*\]/);
@@ -145,8 +148,12 @@ function validateType(type: string): string {
 // ─── Fonction principale ──────────────────────────────
 
 export async function runAnalysis(eventIds: number[]) {
+  // Deux essais de 25 s au plus : l'erreur remonte avant que Vercel coupe la fonction à 60 s, sans quoi
+  // l'AgentJob resterait « RUNNING » et le coût ne serait pas tracé.
   const anthropic = new Anthropic({
     apiKey: process.env.ANTHROPIC_API_KEY,
+    timeout: 25_000,
+    maxRetries: 1,
   });
 
   // Récupérer les événements à analyser (seulement ceux pas encore analysés)
