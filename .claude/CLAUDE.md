@@ -4,7 +4,7 @@
 
 ## ÉTAT DU PROJET (02/04/2026)
 
-Déployé sur Vercel. Backlog 18 points livré (sprints A→D, 30/03/2026). Progression : 97%.
+Plus en ligne depuis le 25/12/2026 (WinCorp a quitté Vercel, projet supprimé). Avant toute remise en ligne : une connexion obligatoire sur les pages et les routes `/api` (l'application n'en a aucune), et un hébergement choisi par Tan. Backlog 18 points livré (sprints A→D, 30/03/2026). Progression : 97%.
 1045 événements en BDD (789 actifs, 256 archivés). 3 scrapers, 5 agents, 10 pages, 4 onglets.
 SMTP Gmail configuré. Client fromager basé à Gien (45).
 En attente : session tests UI client.
