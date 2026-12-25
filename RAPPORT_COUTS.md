@@ -3,7 +3,7 @@
 **Date** : 29 mars 2026
 **Projet** : skadi — Gestion de prospection foires/marchés pour fromager artisanal
 **Auteur** : WinCorp
-**Statut** : MVP déployé sur Vercel
+**Statut** : MVP retiré de Vercel le 25/12/2026 (coûts ci-dessous : période en ligne)
 
 ---
 
